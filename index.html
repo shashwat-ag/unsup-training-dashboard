@@ -1,0 +1,148 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unsupervised detector training</title><style>:root{--ink:#F2F4F8;--sub:rgba(220,226,236,.62);--faint:rgba(220,226,236,.38);--line:rgba(255,255,255,.08);
+--acc:#0A84FF;--ok:#30D158;--warn:#FFD60A;--bad:#FF453A;--r:20px}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Inter,system-ui,sans-serif;color:var(--ink);
+background:radial-gradient(1400px 900px at 15% -20%,rgba(10,132,255,.22),transparent 60%),radial-gradient(1200px 800px at 110% 10%,rgba(94,92,230,.16),transparent 60%),
+linear-gradient(180deg,#0B0E14 0%,#0E131C 60%,#0B0F16 100%);background-attachment:fixed;-webkit-font-smoothing:antialiased;letter-spacing:-.005em;perspective:2200px}
+.orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.orbs i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.22;animation:float 40s ease-in-out infinite alternate}
+.orbs i:nth-child(1){width:620px;height:620px;left:-160px;top:10%;background:#0A84FF}
+.orbs i:nth-child(2){width:520px;height:520px;right:-140px;top:-120px;background:#5E5CE6;animation-duration:48s}
+.orbs i:nth-child(3){width:700px;height:700px;left:40%;bottom:-420px;background:#64D2FF;opacity:.12;animation-duration:56s}
+.orbs i:nth-child(4){display:none}
+@keyframes float{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50px,-30px,0)}}
+.wrap{max-width:1320px;margin:0 auto;padding:40px 32px 64px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+h1{font-size:28px;font-weight:650;margin:0;letter-spacing:-.022em}
+h1 small{display:block;font-size:13px;font-weight:450;color:var(--sub);letter-spacing:0;margin-top:8px}
+.glass{position:relative;border-radius:var(--r);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));
+backdrop-filter:blur(30px) saturate(140%);-webkit-backdrop-filter:blur(30px) saturate(140%);border:1px solid rgba(255,255,255,.10);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28),0 30px 60px rgba(0,0,0,.30);
+overflow:hidden;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s,border-color .5s;will-change:transform}
+.glass:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 40%)}
+
+.glass.hov{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 4px rgba(0,0,0,.3),0 16px 36px rgba(0,0,0,.34),0 44px 90px rgba(0,0,0,.38)}
+.glass>*{transform:translateZ(14px)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:550;color:var(--sub)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(48,209,88,.18)}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:2fr 1fr 1fr}.g2{grid-template-columns:1.25fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1000px){.g4,.g2,.g3{grid-template-columns:1fr}}
+.card{padding:22px 24px}
+.k{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);font-weight:600}
+.v{font-size:34px;font-weight:600;letter-spacing:-.025em;margin-top:10px;font-variant-numeric:tabular-nums}
+.v small{font-size:14px;color:var(--sub);font-weight:450;margin-left:4px}
+h2{font-size:15px;font-weight:600;margin:0 0 16px;letter-spacing:-.01em}
+.sect{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);font-weight:600;margin:34px 4px 14px}
+section{margin-top:16px}
+.ring{width:132px;height:132px}.hero{display:flex;align-items:center;gap:28px}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--faint);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
+tr:last-child td{border-bottom:0}tbody tr:hover td{background:rgba(255,255,255,.025)}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:550;font-size:12px;color:var(--sub)}
+.st:before{content:"";width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.25)}
+.st.running{color:var(--ink)}.st.running:before{background:var(--acc);box-shadow:0 0 0 3px rgba(10,132,255,.2)}
+.st.done:before{background:var(--ok)}.st.failed{color:var(--bad)}.st.failed:before{background:var(--bad)}
+.setup{display:flex;flex-direction:column;gap:2px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow .n{color:var(--faint);font-size:12px;max-width:55%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chk{width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:800;margin-right:10px;vertical-align:-3px}
+.chk.y{background:var(--ok);color:#03210d}.chk.n{border:1.5px solid rgba(255,255,255,.25);color:transparent}
+.gpu{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;font-size:12.5px}
+.gpu .meta{grid-column:2;color:var(--sub);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.hb{display:flex;flex-direction:column;gap:10px}.hrow{display:grid;grid-template-columns:112px 1fr 64px;gap:12px;align-items:center;font-size:12.5px}
+.hrow span:first-child{color:var(--sub)}
+.muted{color:var(--sub);font-size:13px}.scroll{max-height:460px;overflow:auto}
+.tag{font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--sub);text-transform:capitalize}
+.found{color:var(--ok);font-weight:600}.miss{color:var(--bad);font-weight:600}
+footer{margin-top:30px;color:var(--faint);font-size:11.5px;text-align:center}
+
+.wrap{max-width:none;padding:28px 32px 40px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,32%);gap:16px;align-items:start}
+.main{min-width:0}.side{display:flex;flex-direction:column;gap:16px;position:sticky;top:20px;max-height:calc(100vh - 40px)}
+.side>.glass:first-child{flex:none}.side .jobs{display:flex;flex-direction:column;min-height:0;flex:1}.side .jobs .scroll{max-height:none;flex:1;overflow:auto}
+.g4{grid-template-columns:1.6fr .8fr .8fr 1.5fr}
+.gpu{grid-template-columns:auto 1fr;gap:4px 12px}.gpu .meta{font-size:11.5px;margin-bottom:6px}
+.setup .srow{padding:7px 0}
+@media(max-width:1500px){.g4{grid-template-columns:1.4fr 1fr 1fr}.g4>.glass:last-child{grid-column:1/-1}}
+@media(max-width:1200px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none}.side .jobs .scroll{max-height:460px}}
+@media (prefers-reduced-motion:reduce){.orbs i{animation:none}.glass{transition:none}}
+
+.spark{width:100%;height:46px;display:block}
+.hrowl{display:grid;grid-template-columns:120px 1fr 70px;gap:12px;align-items:center;font-size:12.5px;padding:6px 0}
+.hrowl span:first-child{color:var(--sub)}.hrowl span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.log{display:flex;flex-direction:column;gap:14px}
+.entry{padding:14px 0;border-bottom:1px solid var(--line)}.entry:last-child{border-bottom:0}
+.entry .when{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.entry .ttl{font-size:14px;font-weight:600;margin:6px 0 4px}
+.entry .txt{font-size:13px;line-height:1.55;color:var(--sub);white-space:pre-wrap}
+.logcard{display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
+.logscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+@media(max-width:1200px){.logcard{max-height:none}.logscroll{max-height:560px}}
+.chart{width:100%;height:220px;display:block}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12.5px;margin-top:10px}.kv span:nth-child(odd){color:var(--faint)}
+</style></head><body><div class="orbs"><i></i><i></i><i></i><i></i></div><div class="wrap">
+<header><div><h1>Unsupervised detector training<small>Label-free box finder for every vehicle, plate, person and animal · trained on NVIDIA Jetson AGX Thor · status every 2 min, analysis every 30 min</small></div>
+<div class="glass pill"><span class="dot" id="live"></span><span id="clock">connecting…</span></div></header>
+<div class="layout"><div class="main">
+<div class="grid g4">
+<div class="glass card hero"><svg class="ring" viewBox="0 0 120 120"><defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset="1" stop-color="#64D2FF"/></linearGradient></defs>
+<circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="arc" cx="60" cy="60" r="50" fill="none" stroke="url(#gr)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+<text id="pct" x="60" y="66" text-anchor="middle" fill="#fff" font-size="20" font-weight="600">0%</text></svg>
+<div><div class="k">Whole pipeline</div><div class="v" id="stage" style="font-size:22px">–</div><div class="muted" id="eta" style="margin-top:6px"></div></div></div>
+<div class="glass card"><div class="k">Frames ready</div><div class="v" id="frames">–</div><div class="muted" id="framesub"></div></div>
+<div class="glass card"><div class="k">Training</div><div class="v" id="tv">–</div><div class="muted" id="tsub">not started</div></div>
+<div class="glass card"><div class="k">Thor</div><div class="kv" id="hw"></div></div>
+</div>
+<div class="sect">Pipeline</div>
+<div class="glass card"><table id="stab"></table></div>
+<div class="sect">Training</div>
+<div class="grid g2"><div class="glass card"><h2>Loss</h2><svg class="chart" id="loss"></svg><div class="muted" id="lossnote">appears when training starts</div></div>
+<div class="glass card"><h2>Run</h2><div class="kv" id="run"></div></div></div>
+<div class="sect">Thor hardware · last 24 h</div>
+<div class="grid g3" id="sparks"></div>
+</div>
+<aside class="side">
+<div class="glass card jobs logcard"><h2>Analysis log</h2><div class="muted" style="margin:-8px 0 8px">Every 30 minutes, newest first</div><div class="logscroll"><div class="log" id="log"></div></div></div>
+</aside></div>
+<footer>Numbers only · no images or locations are published · page refreshes every 60 s</footer></div>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>n==null?'–':Number(n).toLocaleString(),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dur=s=>s==null?'–':s<3600?Math.round(s/60)+' min':s<172800?(s/3600).toFixed(1)+' h':(s/86400).toFixed(1)+' days';
+function spark(svg,pts,unit,color){const W=svg.clientWidth||300,H=46;const v=pts.filter(p=>p[1]!=null);if(v.length<2){svg.innerHTML='';return}
+const xs=v.map(p=>p[0]),ys=v.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys)*1.1||1;
+const P=v.map(p=>`${((p[0]-x0)/(x1-x0||1)*W).toFixed(1)},${(H-(p[1]-y0)/(y1-y0)*(H-4)-2).toFixed(1)}`).join(' ');
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=`<polyline points="${P}" fill="none" stroke="${color}" stroke-width="1.6"/>`}
+function chart(svg,pts){const W=svg.clientWidth||600,H=220,L=48,B=22;if(!pts||pts.length<2){svg.innerHTML='';return}
+const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x1=Math.max(...xs),y1=Math.max(...ys),y0=Math.min(...ys);
+const X=x=>L+(x/(x1||1))*(W-L-8),Y=y=>8+(1-(y-y0)/((y1-y0)||1))*(H-B-16);
+let g='';for(let i=0;i<=4;i++){const y=y0+(y1-y0)*i/4;g+=`<line x1="${L}" x2="${W-8}" y1="${Y(y)}" y2="${Y(y)}" stroke="rgba(255,255,255,.06)"/><text x="${L-6}" y="${Y(y)+4}" fill="rgba(220,226,236,.5)" font-size="10" text-anchor="end">${y.toFixed(2)}</text>`}
+g+=`<text x="${W-8}" y="${H-4}" fill="rgba(220,226,236,.5)" font-size="10" text-anchor="end">iteration ${fmt(x1)}</text>`;
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+`<polyline points="${pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="#0A84FF" stroke-width="1.8"/>`}
+const DATA='https://raw.githubusercontent.com/shashwat-ag/unsup-training-dashboard/data/data.json';
+async function get(){const r=await fetch(DATA+'?t='+Date.now(),{cache:'no-store'});return r.json()}
+async function tick(){try{const s=await get(),h=s.history||[],a=s.analysis||[];
+const age=(Date.now()/1000-s.now);$('clock').textContent='updated '+(age<90?'just now':dur(age)+' ago');$('live').style.background=age<600?'var(--ok)':age<1800?'var(--warn)':'var(--bad)';
+const S=s.stages,tw=S.reduce((a,x)=>a+(x.weight||1),0),done=S.reduce((a,x)=>a+(x.weight||1)*Math.min(1,x.progress||0),0),p=done/tw;
+$('arc').style.strokeDashoffset=314*(1-p);$('pct').textContent=(100*p).toFixed(0)+'%';
+const cur=S.find(x=>x.state=='running')||S.find(x=>x.state=='waiting')||S[S.length-1];$('stage').textContent=cur?cur.name:'–';$('eta').textContent=cur&&cur.eta?'this stage: '+cur.eta:'';
+const fr=S.filter(x=>x.count).reduce((a,x)=>a+x.count.frames,0),gb=S.filter(x=>x.count).reduce((a,x)=>a+x.count.gb,0);$('frames').textContent=fmt(fr);$('framesub').textContent=`${gb.toFixed(0)} GB resized · target ~440,000`;
+$('stab').innerHTML='<tr><th>Stage</th><th>State</th><th style="width:26%">Progress</th><th>Detail</th><th>ETA</th></tr>'+S.map(x=>`<tr><td>${esc(x.name)}</td><td><span class="st ${esc(x.state)}">${esc(x.state)}</span></td><td><div class="bar"><i style="width:${(100*Math.min(1,x.progress||0)).toFixed(1)}%"></i></div></td><td class="muted">${esc(x.detail||x.note||'')}</td><td style="white-space:nowrap">${esc(x.eta||'')}</td></tr>`).join('');
+const T=s.training;if(T&&T.iter!=null){$('tv').innerHTML=`${fmt(T.iter)}<small>/ ${fmt(T.max_iter)}</small>`;$('tsub').textContent=`loss ${T.loss.length?T.loss[T.loss.length-1][1]:'–'} · ETA ${dur(T.eta_s)}`;chart($('loss'),T.loss);$('lossnote').textContent=''}
+else if(T){$('tsub').textContent=T.state}
+$('run').innerHTML=T&&T.iter!=null?[['State',T.state],['Iteration',`${fmt(T.iter)} / ${fmt(T.max_iter)}`],['Batch',T.batch],['Learning rate',T.lr],['Time per iteration',T.time_per_iter?T.time_per_iter.toFixed(2)+' s':'–'],['ETA',dur(T.eta_s)],['Last checkpoint',T.last_ckpt||'–']].map(([k,v])=>`<span>${k}</span><span>${esc(v??'–')}</span>`).join(''):'<span>State</span><span>not started</span>';
+const H=s.hardware,t=H.temps||{},pw=H.power_w||{};
+$('hw').innerHTML=[['GPU',H.gpu_pct!=null?H.gpu_pct+'%':'–'],['CPU',H.cpu_pct!=null?H.cpu_pct+'%':'–'],['Memory',H.ram_gb?`${H.ram_gb[0]} / ${H.ram_gb[1]} GB`:'–'],['Temp',`GPU ${t.gpu??'–'}° · junction ${t.tj??'–'}°`],['Power',pw.VIN?pw.VIN+' W':'–'],['Mode',H.power_mode||'–'],['Disk',H.disk_gb?`${H.disk_gb[0]} / ${H.disk_gb[1]} GB`:'–'],['Foundry',`${H.foundry.up} services up${H.foundry.unhealthy?' · '+H.foundry.unhealthy+' unhealthy':''}`]].map(([k,v])=>`<span>${k}</span><span>${esc(v)}</span>`).join('');
+const sp=[['GPU load','gpu','%','#0A84FF'],['CPU load','cpu','%','#64D2FF'],['Memory used','ram',' GB','#5E5CE6'],['GPU temperature','tgpu','°C','#FFD60A'],['Junction temperature','tj','°C','#FF9F0A'],['Board power','pw',' W','#30D158']];
+if(!$('sparks').dataset.built){$('sparks').innerHTML=sp.map(([n,k])=>`<div class="glass card"><div class="k">${n}</div><div class="v" style="font-size:24px" id="sv_${k}">–</div><svg class="spark" id="sp_${k}"></svg></div>`).join('');$('sparks').dataset.built=1}
+for(const [n,k,u,c] of sp){const last=h.length?h[h.length-1][k]:null;$('sv_'+k).textContent=last==null?'–':last+u;spark($('sp_'+k),h.map(x=>[x.t,x[k]]),u,c)}
+$('log').innerHTML=a.length?a.slice().reverse().map(e=>`<div class="entry"><div class="when">${new Date(e.t*1000).toLocaleString()}</div><div class="ttl">${esc(e.title)}</div><div class="txt">${esc(e.text)}</div></div>`).join(''):'<span class="muted">First report coming soon.</span>';
+}catch(e){$('live').style.background='var(--bad)';$('clock').textContent='offline'}}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('.glass').forEach(el=>{if(reduce)return;el.addEventListener('mousemove',e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;const amp=Math.max(1,3.5-r.width/500);el.style.transform=`rotateX(${(0.5-y)*amp}deg) rotateY(${(x-0.5)*amp}deg) translateZ(4px)`;el.classList.add('hov')});el.addEventListener('mouseleave',()=>{el.style.transform='';el.classList.remove('hov')})});
+tick();setInterval(tick,60000);
+</script></body></html>
